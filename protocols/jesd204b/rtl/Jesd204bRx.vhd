@@ -54,7 +54,11 @@ entity Jesd204bRx is
       K_G : positive := 32;
 
       -- Number of RX lanes (1 to 32)
-      L_G : positive range 1 to 32 := 2);
+      L_G : positive range 1 to 32 := 2;
+
+      -- Elastic buffer of each lane: memory type and address width (at least one LMFC period)
+      RX_BUFF_MEMORY_TYPE_G : string   := "block";
+      RX_BUFF_ADDR_WIDTH_G  : positive := 8);
 
    port (
       -- AXI interface
@@ -167,6 +171,7 @@ begin
    -- Check JESD generics
    assert (((K_G * F_G) mod GT_WORD_SIZE_C) = 0) report "K_G setting is incorrect" severity failure;
    assert (F_G = 1 or F_G = 2 or (F_G = 4 and GT_WORD_SIZE_C = 4)) report "F_G setting must be 1,2,or 4*" severity failure;
+   assert (2**RX_BUFF_ADDR_WIDTH_G > (K_G * F_G) / GT_WORD_SIZE_C) report "RX_BUFF_ADDR_WIDTH_G must hold one LMFC period" severity failure;
 
    -----------------------------------------------------------
    -- AXI Lite AXI clock domain crossed
@@ -313,9 +318,11 @@ begin
    generateRxLanes : for i in L_G-1 downto 0 generate
       JesdRx_INST : entity surf.JesdRxLane
          generic map (
-            TPD_G => TPD_G,
-            F_G   => F_G,
-            K_G   => K_G)
+            TPD_G              => TPD_G,
+            F_G                => F_G,
+            K_G                => K_G,
+            BUFF_MEMORY_TYPE_G => RX_BUFF_MEMORY_TYPE_G,
+            BUFF_ADDR_WIDTH_G  => RX_BUFF_ADDR_WIDTH_G)
          port map (
             devClk_i      => devClk_i,
             devRst_i      => devRst_i,

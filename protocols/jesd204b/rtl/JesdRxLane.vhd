@@ -61,7 +61,10 @@ entity JesdRxLane is
       -- Number of bytes in a frame
       F_G   : positive := 2;
       -- Number of frames in a multi frame
-      K_G   : positive := 32);
+      K_G   : positive := 32;
+      -- Elastic buffer: memory type and address width (at least one LMFC period)
+      BUFF_MEMORY_TYPE_G : string   := "block";
+      BUFF_ADDR_WIDTH_G  : positive := 8);
    port (
       -- Clocks and Resets
       devClk_i      : in  sl;
@@ -154,6 +157,7 @@ architecture rtl of JesdRxLane is
    signal s_refDetected : sl;
    signal s_errComb     : slv(ERR_REG_WIDTH_C-1 downto 0);
    signal s_buffLatency : slv(7 downto 0);
+   signal s_buffCount   : slv(BUFF_ADDR_WIDTH_G-1 downto 0);
 
 begin
 
@@ -174,12 +178,11 @@ begin
          TPD_G          => TPD_G,
          RST_POLARITY_G => '1',
          RST_ASYNC_G    => false,
-         MEMORY_TYPE_G  => "block",
+         MEMORY_TYPE_G  => BUFF_MEMORY_TYPE_G,
          FWFT_EN_G      => false,
          PIPE_STAGES_G  => 0,
          DATA_WIDTH_G   => (GT_WORD_SIZE_C*8) + GT_WORD_SIZE_C,
-         -- ADDR_WIDTH_G   => bitSize((K_G * F_G)/GT_WORD_SIZE_C),
-         ADDR_WIDTH_G   => 8,
+         ADDR_WIDTH_G   => BUFF_ADDR_WIDTH_G,
          INIT_G         => "0",
          FULL_THRES_G   => 1,
          EMPTY_THRES_G  => 1)
@@ -190,10 +193,13 @@ begin
          rd_en      => s_bufRe,  -- Hold read while sync not in sync with LMFC
          din        => s_charAndData,
          dout       => s_charAndDataBuff,
-         data_count => s_buffLatency,
+         data_count => s_buffCount,
          overflow   => s_bufOvf,
          underflow  => s_bufUnf,
          full       => s_bufFull);
+
+   -- 8 bits in the status register
+   s_buffLatency <= resize(s_buffCount, 8);
 
    ----------------------
    -- Synchronization FSM
